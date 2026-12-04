@@ -50,8 +50,8 @@
   - для SquashFS Type 1/2 используется `appimage-exec.sh -x`;
   - для DwarFS (включая `Anylinux`/`uruntime` образы с 128 KiB SquashFS metadata sidecar перед DwarFS) определяется точное смещение и вызывается `dwarfsextract` (`pkgs.dwarfs`).
 - Поддерживаются два режима запуска (`mode`, глобальный `defaultMode = "compat"` и per-app в манифесте / `overrides` / `extraApps`):
-  - `"compat"` (по умолчанию): добавляет окружение в стиле `appimage-run` (`APPIMAGE`, `FONTCONFIG_FILE=/etc/fonts/fonts.conf`, `unset QT_PLUGIN_PATH`) поверх пользовательского `profile`, сохраняя быстрый старт из `/nix/store`.
-  - `"wrapper"`: оставляет чистое поведение `appimageTools.wrapType2` без модификации переменных окружения.
+  - `"compat"` (по умолчанию): добавляет окружение в стиле `appimage-run` (`FONTCONFIG_FILE=/etc/fonts/fonts.conf`, `unset QT_PLUGIN_PATH`) поверх пользовательского `profile`, а в `$out/libexec/<pname>.AppImage` компилирует лёгкую ELF-заглушку (`lib/appimage_stub.c`) и выставляет `APPIMAGE` на неё (при внешнем запуске она входит в `bwrap`, а при повторном запуске изнутри FHS по совпадению `APPDIR` вызывает `AppRun` напрямую). Это сохраняет совместимость с `APPIMAGE` без удержания исходного сжатого `.AppImage` в runtime-зависимостях (после сборки мусора исходник удаляется).
+  - `"wrapper"`: оставляет чистое поведение `appimageTools.wrapType2` без модификации переменных окружения и без `APPIMAGE`-заглушки.
 - Отдельный Python-скрипт на этапе сборки извлекает первый не-`NoDisplay=true` `.desktop`-файл, переписывает `Exec=` на `$out/bin/<pname>` с сохранением флагов/аргументов, удаляет `TryExec=` и копирует иконки в `$out/share/icons` (пропуская `0x0` и посторонние темы/кеши) с fallback в `$out/share/pixmaps` (включая `.DirIcon`).
 
 ### 6. CLI-хелпер на Python (вместо `nix-update` / `nvfetcher`)
