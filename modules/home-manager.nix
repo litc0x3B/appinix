@@ -40,10 +40,11 @@ let
   buildApp =
     name: app:
     let
-      override = cfg.overrides.${name} or { };
+      rawOverride = cfg.overrides.${name} or { };
+      cleanOverride = lib.filterAttrs (k: v: k != "_module" && v != null) rawOverride;
       resolvedMode =
-        if (override.mode or null) != null then
-          override.mode
+        if (cleanOverride.mode or null) != null then
+          cleanOverride.mode
         else if (app.mode or null) != null then
           app.mode
         else
@@ -62,7 +63,7 @@ let
         extraInstallCommands = app.extraInstallCommands or "";
       };
     in
-    mkAppImage (baseArgs // (removeAttrs override [ "mode" ]));
+    mkAppImage (baseArgs // (removeAttrs cleanOverride [ "mode" ]));
 
   builtPackages = lib.mapAttrsToList buildApp selectedApps;
 
@@ -104,71 +105,64 @@ let
     else
       [ ];
 
+  mkBuildOptions =
+    {
+      isOverride,
+      defaultName ? null,
+    }:
+    let
+      opt =
+        type: default: description:
+        lib.mkOption {
+          type = if isOverride then lib.types.nullOr type else type;
+          default = if isOverride then null else default;
+          inherit description;
+        };
+      nullOpt =
+        type: description:
+        lib.mkOption {
+          type = lib.types.nullOr type;
+          default = null;
+          inherit description;
+        };
+    in
+    {
+      pname = opt lib.types.str defaultName "Package and binary name.";
+      version = opt lib.types.str "latest" "Version label passed to appimageTools.";
+      url = nullOpt lib.types.str "Download URL for pkgs.fetchurl (when src is not provided).";
+      hash = nullOpt lib.types.str "Content hash for pkgs.fetchurl.";
+      src = nullOpt lib.types.path "Optional pre-fetched AppImage source path/derivation.";
+      mode = nullOpt (lib.types.enum [ "compat" "wrapper" ])
+        "Execution mode ('compat' or 'wrapper'); defaults to programs.appinix.defaultMode.";
+      extraPkgs = opt lib.types.anything (_: [ ])
+        "Extra runtime packages (function `pkgs: [ ... ]` or list).";
+      profile = opt lib.types.str "" "Shell snippet sourced inside the FHS wrapper.";
+      desktopFile = nullOpt lib.types.str "Optional relative path to .desktop file inside the AppImage.";
+      icon = nullOpt (lib.types.either lib.types.str lib.types.path)
+        "Optional icon name or file path override.";
+      extraInstallCommands = opt lib.types.str ""
+        "Additional shell commands run after desktop/icon extraction.";
+    };
+
+  overrideSubmodule = lib.types.submodule {
+    options = mkBuildOptions { isOverride = true; };
+  };
+
   extraAppSubmodule = lib.types.submodule (
     { name, ... }:
     {
-      options = {
-        pname = lib.mkOption {
-          type = lib.types.str;
-          default = name;
-          description = "Package and binary name.";
+      options =
+        (mkBuildOptions {
+          isOverride = false;
+          defaultName = name;
+        })
+        // {
+          tags = lib.mkOption {
+            type = lib.types.nullOr (lib.types.listOf lib.types.str);
+            default = null;
+            description = "Host selection tags; defaults to [ defaultTag ] when null.";
+          };
         };
-        version = lib.mkOption {
-          type = lib.types.str;
-          default = "latest";
-          description = "Version label passed to appimageTools.";
-        };
-        url = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Download URL for pkgs.fetchurl (when src is not provided).";
-        };
-        hash = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Content hash for pkgs.fetchurl.";
-        };
-        src = lib.mkOption {
-          type = lib.types.nullOr lib.types.path;
-          default = null;
-          description = "Optional pre-fetched AppImage source path/derivation.";
-        };
-        mode = lib.mkOption {
-          type = lib.types.nullOr (lib.types.enum [ "compat" "wrapper" ]);
-          default = null;
-          description = "Execution mode ('compat' or 'wrapper'); defaults to programs.appinix.defaultMode.";
-        };
-        tags = lib.mkOption {
-          type = lib.types.nullOr (lib.types.listOf lib.types.str);
-          default = null;
-          description = "Host selection tags; defaults to [ defaultTag ] when null.";
-        };
-        extraPkgs = lib.mkOption {
-          type = lib.types.anything;
-          default = _: [ ];
-          description = "Extra runtime packages (function `pkgs: [ ... ]` or list).";
-        };
-        profile = lib.mkOption {
-          type = lib.types.str;
-          default = "";
-          description = "Shell snippet sourced inside the FHS wrapper.";
-        };
-        desktopFile = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Optional relative path to .desktop file inside the AppImage.";
-        };
-        icon = lib.mkOption {
-          type = lib.types.nullOr (lib.types.either lib.types.str lib.types.path);
-          default = null;
-          description = "Optional icon name or file path override.";
-        };
-        extraInstallCommands = lib.mkOption {
-          type = lib.types.str;
-          default = "";
-          description = "Additional shell commands run after desktop/icon extraction.";
-        };
-      };
     }
   );
 in
@@ -244,9 +238,9 @@ in
     };
 
     overrides = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
+      type = lib.types.attrsOf overrideSubmodule;
       default = { };
-      description = "Per-app build attribute overrides passed to mkAppImage (e.g. extraPkgs, profile, icon).";
+      description = "Per-app build attribute overrides passed to mkAppImage (e.g. mode, extraPkgs, profile, icon).";
     };
 
     extraApps = lib.mkOption {

@@ -97,7 +97,9 @@
                       exclude = [ "excluded-app" ];
                       overrides.common-app = {
                         profile = "export FOO=1";
+                        extraPkgs = p: [ p.hello ];
                       };
+                      overrides.desktop-app.mode = "wrapper";
                       extraApps.manual-extra = {
                         version = "0.1.0";
                         url = "https://example.com/manual.AppImage";
@@ -111,6 +113,7 @@
             };
             pkgNames = map (p: p.pname) evaled.config.home.packages;
             commonPkg = builtins.head (builtins.filter (p: p.pname == "common-app") evaled.config.home.packages);
+            desktopPkg = builtins.head (builtins.filter (p: p.pname == "desktop-app") evaled.config.home.packages);
             wrapperPkg = builtins.head (builtins.filter (p: p.pname == "manual-extra") evaled.config.home.packages);
             expected = [
               "common-app"
@@ -128,7 +131,7 @@
             "compat mode should set FONTCONFIG_FILE";
           assert lib.assertMsg (lib.hasInfix "export FOO=1" commonPkg.args.profile)
             "compat mode should preserve user profile";
-          assert lib.assertMsg (wrapperPkg.args.profile == "")
+          assert lib.assertMsg (wrapperPkg.args.profile == "" && desktopPkg.args.profile == "")
             "wrapper mode should keep raw profile";
           assert lib.assertMsg (cliCfg.knownTags == [ "common" "desktop" ])
             "knownTags mismatch in generated CLI config";
