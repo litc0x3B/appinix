@@ -18,6 +18,7 @@ programs.appinix = {
   manifestWritePath = "/home/user/Nixos/home/appimages.json";
 
   defaultTag = "common";
+  knownTags = [ "common" "desktop" "laptop" "vm" ];
   tags = [ "common" ];
 
   overrides.definer = {

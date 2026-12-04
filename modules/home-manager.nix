@@ -62,7 +62,39 @@ let
     manifestPath = cfg.manifestWritePath;
     githubTokenFile = cfg.githubTokenFile;
     defaultTag = cfg.defaultTag;
+    knownTags =
+      if cfg.knownTags != null then
+        lib.unique ([ cfg.defaultTag ] ++ cfg.knownTags)
+      else
+        null;
   };
+
+  allowedTags =
+    if cfg.knownTags != null then
+      lib.unique ([ cfg.defaultTag ] ++ cfg.knownTags)
+    else
+      null;
+
+  unknownHostTags =
+    if allowedTags != null then
+      lib.filter (t: !(builtins.elem t allowedTags)) cfg.tags
+    else
+      [ ];
+
+  unknownAppTags =
+    if allowedTags != null then
+      lib.concatLists (
+        lib.mapAttrsToList (
+          name: app:
+          let
+            appTags = if (app.tags or null) != null then app.tags else [ ];
+            bad = lib.filter (t: !(builtins.elem t allowedTags)) appTags;
+          in
+          map (t: "${name}:${t}") bad
+        ) allApps
+      )
+    else
+      [ ];
 
   extraAppSubmodule = lib.types.submodule (
     { name, ... }:
@@ -168,6 +200,12 @@ in
       description = "Default tag assigned to manifest/extra apps when no explicit tags are set.";
     };
 
+    knownTags = lib.mkOption {
+      type = lib.types.nullOr (lib.types.listOf lib.types.str);
+      default = null;
+      description = "Optional whitelist of valid tags checked against host/app tags and used by CLI validation.";
+    };
+
     tags = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ cfg.defaultTag ];
@@ -200,6 +238,21 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = lib.optionals (allowedTags != null) [
+      {
+        assertion = unknownHostTags == [ ];
+        message =
+          "programs.appinix.tags contains unknown tag(s): ${lib.concatStringsSep ", " unknownHostTags}. "
+          + "Allowed tags: ${lib.concatStringsSep ", " allowedTags}.";
+      }
+      {
+        assertion = unknownAppTags == [ ];
+        message =
+          "programs.appinix manifest/extraApps contain unknown tag(s): ${lib.concatStringsSep ", " unknownAppTags}. "
+          + "Allowed tags: ${lib.concatStringsSep ", " allowedTags}.";
+      }
+    ];
+
     home.packages = builtPackages ++ lib.optional cfg.installCli cfg.package;
 
     xdg.configFile."appinix/config.json" = lib.mkIf (cliConfig != { }) {

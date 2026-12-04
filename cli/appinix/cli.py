@@ -33,8 +33,38 @@ def _terminal_confirm(prompt: str) -> bool:
     return ans in ("y", "yes")
 
 
+def _validate_tags(
+    tags: list[str] | None,
+    config: dict[str, Any],
+    *,
+    no_input: bool,
+) -> None:
+    """Validate requested --tag values against config.knownTags if configured."""
+    if not tags:
+        return
+    known = config.get("knownTags")
+    if known is None:
+        return
+
+    unknown = [t for t in tags if t not in known]
+    if not unknown:
+        return
+
+    known_str = ", ".join(known)
+    bad_str = ", ".join(unknown)
+    if no_input:
+        raise SystemExit(
+            f"Unknown tag(s): {bad_str}. Known tags: {known_str}."
+        )
+    if not _terminal_confirm(
+        f"Unknown tag(s): {bad_str} (known: {known_str}). Continue anyway?"
+    ):
+        raise SystemExit("Aborted due to unknown tag.")
+
+
 def _cmd_add(args: argparse.Namespace, config: dict[str, Any]) -> int:
     manifest_path = resolve_manifest_path(args.manifest, config)
+    _validate_tags(args.tags, config, no_input=args.no_input)
     manifest = load_manifest(manifest_path)
 
     source_cfg = detect_source_from_target(

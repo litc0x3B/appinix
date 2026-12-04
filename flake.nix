@@ -80,6 +80,10 @@
                         type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
                         default = { };
                       };
+                      assertions = lib.mkOption {
+                        type = lib.types.listOf lib.types.unspecified;
+                        default = [ ];
+                      };
                     };
                     config.programs.appinix = {
                       enable = true;
@@ -87,6 +91,7 @@
                       manifestFile = sampleManifest;
                       manifestWritePath = "/tmp/appimages.json";
                       githubTokenFile = "/tmp/gh-token";
+                      knownTags = [ "desktop" ];
                       tags = [ "common" ];
                       include = [ "desktop-app" ];
                       exclude = [ "excluded-app" ];
@@ -110,7 +115,12 @@
               "manual-extra"
             ];
             cliCfg = builtins.fromJSON evaled.config.xdg.configFile."appinix/config.json".text;
+            failedAssertions = builtins.filter (a: !a.assertion) evaled.config.assertions;
           in
+          assert lib.assertMsg (failedAssertions == [ ])
+            "Assertions failed: ${builtins.toJSON failedAssertions}";
+          assert lib.assertMsg (cliCfg.knownTags == [ "common" "desktop" ])
+            "knownTags mismatch in generated CLI config";
           assert lib.assertMsg (pkgNames == expected)
             "Unexpected selected packages: ${builtins.toJSON pkgNames}";
           assert lib.assertMsg (cliCfg.manifestPath == "/tmp/appimages.json")

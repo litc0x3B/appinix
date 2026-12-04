@@ -74,6 +74,44 @@ class ManifestAndConfigTests(unittest.TestCase):
             rc = cli.main(["--manifest", str(mpath), "update"])
             self.assertEqual(rc, 0)
 
+    def test_add_rejects_unknown_tag_in_no_input_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg_path = root / "config.json"
+            mpath = root / "appimages.json"
+            cfg_path.write_text(
+                '{"manifestPath": "' + str(mpath) + '", "knownTags": ["common", "desktop"]}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(SystemExit) as ctx:
+                cli.main(
+                    [
+                        "--config",
+                        str(cfg_path),
+                        "--no-input",
+                        "add",
+                        "org/repo",
+                        "--tag",
+                        "deskotp",
+                    ]
+                )
+            self.assertIn("deskotp", str(ctx.exception))
+
+    def test_add_prompts_and_allows_unknown_tag_when_confirmed(self) -> None:
+        with mock.patch("builtins.input", return_value="y"):
+            cli._validate_tags(
+                ["custom"],
+                {"knownTags": ["common", "desktop"]},
+                no_input=False,
+            )
+        with mock.patch("builtins.input", return_value="n"):
+            with self.assertRaises(SystemExit):
+                cli._validate_tags(
+                    ["custom"],
+                    {"knownTags": ["common", "desktop"]},
+                    no_input=False,
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

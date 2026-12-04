@@ -32,8 +32,11 @@
   - `manifestFile` (Nix path, например `./appimages.json`) — чистое чтение во время оценки Nix;
   - `manifestWritePath` (строковый путь в репозитории, например `"/home/litc/Nixos/home/appimages.json"`) — записывается в `~/.config/appinix/config.json`, чтобы CLI знал, куда сохранять изменения.
 
-### 3. Фильтрация и переопределения (`tags`, `defaultTag`, `include`, `exclude`, `overrides`)
+### 3. Фильтрация и переопределения (`tags`, `defaultTag`, `knownTags`, `include`, `exclude`, `overrides`)
 - Название меток: `tags`, метка по умолчанию: `defaultTag` (например `"common"`).
+- Опциональный список допустимых меток `knownTags`:
+  - при задании проверяется в Nix через `assertions` (для `tags` хоста и всех пакетов);
+  - передаётся в CLI-конфиг, чтобы `appinix add --tag ...` предупреждал при опечатке / неизвестном теге (с подтверждением в интерактиве или ошибкой в `--no-input`).
 - Если в записи пакета `tags` не заданы, используются `[ cfg.defaultTag ]`; если заданы явно — `defaultTag` заменяется (пакет с `tags = [ "desktop" ]` не попадает на хосты с одним `"common"`).
 - Итоговый отбор пакета: `(пересечение effectiveTags и cfg.tags не пусто || имя в cfg.include) && !(имя в cfg.exclude)`.
 - `overrides.<name>` мёржится в аргументы `mkAppImage` при сборке.
