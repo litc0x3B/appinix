@@ -93,8 +93,13 @@ def copy_file_readable(src: Path, dest: Path) -> None:
     dest.chmod(0o644)
 
 
+def is_matching_icon_file(filename: str, icon_stem: str) -> bool:
+    """Return True if filename is an image whose stem matches icon_stem."""
+    return Path(filename).suffix.lower() in IMAGE_EXT_SET and strip_image_ext(filename) == icon_stem
+
+
 def copy_theme_icons(contents: Path, out: Path, icon_stem: str) -> bool:
-    """Copy valid hicolor/theme icons, skipping non-standard 0x0 directories."""
+    """Copy valid hicolor/theme icons matching icon_stem, skipping 0x0 and theme caches."""
     icons_root = contents / "usr/share/icons"
     if not icons_root.is_dir():
         return False
@@ -104,28 +109,28 @@ def copy_theme_icons(contents: Path, out: Path, icon_stem: str) -> bool:
         dirnames[:] = sorted(d for d in dirnames if d != "0x0")
         rel_dir = Path(dirpath).relative_to(icons_root)
         for filename in sorted(filenames):
+            if not is_matching_icon_file(filename, icon_stem):
+                continue
             src = Path(dirpath) / filename
             if not src.is_file():
                 continue
             copy_file_readable(src, out / "share/icons" / rel_dir / filename)
-            if strip_image_ext(filename) == icon_stem:
-                matched = True
+            matched = True
     return matched
 
 
 def copy_pixmaps(contents: Path, out: Path, icon_stem: str) -> bool:
-    """Copy any existing pixmaps into $out/share/pixmaps."""
+    """Copy pixmap icons matching icon_stem into $out/share/pixmaps."""
     pixmaps_root = contents / "usr/share/pixmaps"
     if not pixmaps_root.is_dir():
         return False
 
     matched = False
     for entry in sorted(pixmaps_root.iterdir()):
-        if not entry.is_file():
+        if not entry.is_file() or not is_matching_icon_file(entry.name, icon_stem):
             continue
         copy_file_readable(entry, out / "share/pixmaps" / entry.name)
-        if strip_image_ext(entry.name) == icon_stem:
-            matched = True
+        matched = True
     return matched
 
 

@@ -19,6 +19,10 @@ class DesktopExtractTests(unittest.TestCase):
             contents.mkdir()
             (contents / "usr/share/applications").mkdir(parents=True)
             (contents / "usr/share/icons/hicolor/512x512/apps").mkdir(parents=True)
+            (contents / "usr/share/icons/Adwaita/16x16/actions").mkdir(parents=True)
+            (contents / "usr/share/icons/Adwaita/icon-theme.cache").write_bytes(b"cache")
+            (contents / "usr/share/icons/Adwaita/index.theme").write_text("[Icon Theme]\n", encoding="utf-8")
+            (contents / "usr/share/icons/Adwaita/16x16/actions/other.png").write_bytes(b"other")
 
             (contents / "hidden.desktop").write_text(
                 "[Desktop Entry]\nName=Hidden\nNoDisplay=true\nExec=AppRun\n",
@@ -53,6 +57,7 @@ class DesktopExtractTests(unittest.TestCase):
                 (out / "share/icons/hicolor/512x512/apps/com.example.App.png").read_bytes(),
                 png_bytes,
             )
+            self.assertFalse((out / "share/icons/Adwaita").exists())
 
             patched = desktop_extract.rewrite_desktop_lines(
                 lines, exec_target="/nix/store/x/bin/example", icon_stem=icon_stem
