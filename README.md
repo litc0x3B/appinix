@@ -2,6 +2,7 @@
 
 Declarative AppImage management for Nix Home Manager:
 
+- Supports both standard SquashFS (Type 1/2) and DwarFS AppImages (including `Anylinux` / `uruntime` images with a 128 KiB SquashFS metadata sidecar).
 - Automatic `.desktop` and icon extraction (including `0x0` Electron icons and `.DirIcon` fallback).
 - Single JSON manifest (`appimages.json`) with per-host tag filtering (`tags`, `defaultTag`, `include`, `exclude`).
 - Per-app Nix build `overrides` and fully manual `extraApps`.

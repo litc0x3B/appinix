@@ -46,7 +46,9 @@
 - **В Nix-модуле:** опция для полностью ручных пакетов (например `extraApps`), где можно передать любые Nix-выражения (`src`, `extraPkgs`, `profile`, `extraInstallCommands`, `tags` и т.д.) — они участвуют в той же фильтрации по `tags`/`include`/`exclude` и не зависят от CLI.
 
 ### 5. Упаковка, режимы запуска и desktop-интеграция
-- `pkgs.appimageTools.extract` + `pkgs.appimageTools.wrapType2`.
+- Универсальная распаковка (`lib/extract_appimage.py`) + `pkgs.appimageTools.wrapAppImage`:
+  - для SquashFS Type 1/2 используется `appimage-exec.sh -x`;
+  - для DwarFS (включая `Anylinux`/`uruntime` образы с 128 KiB SquashFS metadata sidecar перед DwarFS) определяется точное смещение и вызывается `dwarfsextract` (`pkgs.dwarfs`).
 - Поддерживаются два режима запуска (`mode`, глобальный `defaultMode = "compat"` и per-app в манифесте / `overrides` / `extraApps`):
   - `"compat"` (по умолчанию): добавляет окружение в стиле `appimage-run` (`APPIMAGE`, `FONTCONFIG_FILE=/etc/fonts/fonts.conf`, `unset QT_PLUGIN_PATH`) поверх пользовательского `profile`, сохраняя быстрый старт из `/nix/store`.
   - `"wrapper"`: оставляет чистое поведение `appimageTools.wrapType2` без модификации переменных окружения.

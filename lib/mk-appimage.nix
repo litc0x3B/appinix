@@ -45,10 +45,25 @@ let
     else
       profile;
 
-  contents = pkgs.appimageTools.extract {
-    inherit pname version;
-    src = resolvedSrc;
-  };
+  extractCmd = lib.escapeShellArgs [
+    (lib.getExe pkgs.python3)
+    ./extract_appimage.py
+    "--src"
+    (toString resolvedSrc)
+    "--appimage-exec"
+    "${pkgs.appimageTools.appimage-exec}/bin/appimage-exec.sh"
+    "--dwarfsextract"
+    "${pkgs.dwarfs}/bin/dwarfsextract"
+  ];
+
+  contents =
+    pkgs.runCommand "${pname}-${version}-extracted"
+      {
+        strictDeps = true;
+      }
+      ''
+        ${extractCmd} --out "$out"
+      '';
 
   extractDesktopCmd = lib.escapeShellArgs (
     [
@@ -69,13 +84,13 @@ let
     ]
   );
 in
-pkgs.appimageTools.wrapType2 {
+pkgs.appimageTools.wrapAppImage {
   inherit
     pname
     version
+    contents
     ;
   profile = effectiveProfile;
-  src = resolvedSrc;
   extraPkgs =
     if builtins.isFunction extraPkgs then extraPkgs else (_: extraPkgs);
 
