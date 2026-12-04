@@ -63,7 +63,7 @@ def make_github_get(token: str | None) -> JsonGetFn:
     def _get(url: str) -> tuple[int, Any]:
         headers = {
             "Accept": "application/vnd.github+json",
-            "User-Agent": "nix-appimage-helper/0.1",
+            "User-Agent": "appinix/0.1",
             "X-GitHub-Api-Version": "2022-11-28",
         }
         if token:
@@ -81,7 +81,7 @@ def make_github_get(token: str | None) -> JsonGetFn:
             if exc.code == 403 and "rate limit" in detail.lower():
                 raise ProviderError(
                     "GitHub API rate limit exceeded. Set GITHUB_TOKEN / GH_TOKEN or "
-                    "configure programs.nix-appimage-helper.githubTokenFile."
+                    "configure programs.appinix.githubTokenFile."
                 ) from exc
             raise ProviderError(f"GitHub API error {exc.code} for {url}: {detail}") from exc
         except urllib.error.URLError as exc:

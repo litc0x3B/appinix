@@ -10,10 +10,10 @@ from typing import Any
 
 
 def default_config_path() -> Path:
-    """Return the XDG config path for nix-appimage-helper."""
+    """Return the XDG config path for appinix."""
     xdg_config = os.environ.get("XDG_CONFIG_HOME")
     base = Path(xdg_config) if xdg_config else Path.home() / ".config"
-    return base / "nix-appimage-helper" / "config.json"
+    return base / "appinix" / "config.json"
 
 
 def load_config(config_path: Path | None = None) -> dict[str, Any]:
@@ -33,7 +33,7 @@ def resolve_manifest_path(cli_manifest: Path | None, config: dict[str, Any]) -> 
         return Path(configured).expanduser()
     raise SystemExit(
         "Manifest path is not configured. Pass --manifest PATH or set "
-        "programs.nix-appimage-helper.manifestWritePath in Home Manager."
+        "programs.appinix.manifestWritePath in Home Manager."
     )
 
 

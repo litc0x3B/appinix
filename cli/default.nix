@@ -4,7 +4,7 @@
   nix,
 }:
 python3Packages.buildPythonApplication {
-  pname = "nix-appimage-helper";
+  pname = "appinix";
   version = "0.1.0";
   pyproject = true;
 
@@ -23,6 +23,6 @@ python3Packages.buildPythonApplication {
 
   meta = {
     description = "CLI helper for managing declarative AppImage manifests in Nix";
-    mainProgram = "nix-appimage-helper";
+    mainProgram = "appinix";
   };
 }

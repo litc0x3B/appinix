@@ -1,4 +1,4 @@
-"""CLI entrypoint for nix-appimage-helper."""
+"""CLI entrypoint for appinix."""
 
 from __future__ import annotations
 
@@ -190,7 +190,7 @@ def _cmd_remove(args: argparse.Namespace, config: dict[str, Any]) -> int:
 def build_parser() -> argparse.ArgumentParser:
     """Construct the CLI argument parser."""
     parser = argparse.ArgumentParser(
-        prog="nix-appimage-helper",
+        prog="appinix",
         description="Manage declarative AppImage manifests for Nix Home Manager.",
     )
     parser.add_argument("--manifest", type=Path, default=None, help="Path to manifest JSON file.")

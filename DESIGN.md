@@ -1,4 +1,4 @@
-# nix-appimage-helper — концепция и архитектурные решения
+# appinix — концепция и архитектурные решения
 
 Отдельный Nix flake (Home Manager модуль, библиотека `lib.mkAppImage` и CLI-помощник) для декларативной установки AppImage с автоматическим извлечением `.desktop`-файлов и иконок, управлением версиями/хешами и фильтрацией пакетов по хостам.
 
@@ -30,7 +30,7 @@
 - Используется **один общий JSON-манифест** вместо отдельных файлов по хостам (вариант 2).
 - В HM-модуле указываются раздельно:
   - `manifestFile` (Nix path, например `./appimages.json`) — чистое чтение во время оценки Nix;
-  - `manifestWritePath` (строковый путь в репозитории, например `"/home/litc/Nixos/home/appimages.json"`) — записывается в `~/.config/nix-appimage-helper/config.json`, чтобы CLI знал, куда сохранять изменения.
+  - `manifestWritePath` (строковый путь в репозитории, например `"/home/litc/Nixos/home/appimages.json"`) — записывается в `~/.config/appinix/config.json`, чтобы CLI знал, куда сохранять изменения.
 
 ### 3. Фильтрация и переопределения (`tags`, `defaultTag`, `include`, `exclude`, `overrides`)
 - Название меток: `tags`, метка по умолчанию: `defaultTag` (например `"common"`).

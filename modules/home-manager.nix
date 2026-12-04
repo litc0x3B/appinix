@@ -5,7 +5,7 @@
   ...
 }:
 let
-  cfg = config.programs.nix-appimage-helper;
+  cfg = config.programs.appinix;
 
   mkAppImage = import ../lib/mk-appimage.nix { inherit pkgs lib; };
   defaultCliPackage = pkgs.callPackage ../cli { };
@@ -128,20 +128,20 @@ let
   );
 in
 {
-  options.programs.nix-appimage-helper = {
+  options.programs.appinix = {
     enable = lib.mkEnableOption "declarative AppImage packages with desktop/icon extraction";
 
     package = lib.mkOption {
       type = lib.types.package;
       default = defaultCliPackage;
-      defaultText = lib.literalExpression "pkgs.callPackage <nix-appimage-helper/cli> { }";
-      description = "The nix-appimage-helper CLI package.";
+      defaultText = lib.literalExpression "pkgs.callPackage <appinix/cli> { }";
+      description = "The appinix CLI package.";
     };
 
     installCli = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Whether to add the nix-appimage-helper CLI to home.packages.";
+      description = "Whether to add the appinix CLI to home.packages.";
     };
 
     manifestFile = lib.mkOption {
@@ -202,7 +202,7 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = builtPackages ++ lib.optional cfg.installCli cfg.package;
 
-    xdg.configFile."nix-appimage-helper/config.json" = lib.mkIf (cliConfig != { }) {
+    xdg.configFile."appinix/config.json" = lib.mkIf (cliConfig != { }) {
       text = builtins.toJSON cliConfig;
     };
   };

@@ -21,14 +21,14 @@
       };
 
       packages = forAllSystems (pkgs: rec {
-        nix-appimage-helper = pkgs.callPackage ./cli { };
-        default = nix-appimage-helper;
+        appinix = pkgs.callPackage ./cli { };
+        default = appinix;
       });
 
       homeModules.default = import ./modules/home-manager.nix;
 
       checks = forAllSystems (pkgs: {
-        cli-and-extractor-tests = pkgs.runCommand "nix-appimage-helper-python-tests"
+        cli-and-extractor-tests = pkgs.runCommand "appinix-python-tests"
           {
             nativeBuildInputs = [ pkgs.python3 ];
           }
@@ -81,7 +81,7 @@
                         default = { };
                       };
                     };
-                    config.programs.nix-appimage-helper = {
+                    config.programs.appinix = {
                       enable = true;
                       installCli = false;
                       manifestFile = sampleManifest;
@@ -109,7 +109,7 @@
               "desktop-app"
               "manual-extra"
             ];
-            cliCfg = builtins.fromJSON evaled.config.xdg.configFile."nix-appimage-helper/config.json".text;
+            cliCfg = builtins.fromJSON evaled.config.xdg.configFile."appinix/config.json".text;
           in
           assert lib.assertMsg (pkgNames == expected)
             "Unexpected selected packages: ${builtins.toJSON pkgNames}";
@@ -117,7 +117,7 @@
             "manifestPath mismatch in generated CLI config";
           assert lib.assertMsg (cliCfg.githubTokenFile == "/tmp/gh-token")
             "githubTokenFile mismatch in generated CLI config";
-          pkgs.runCommand "nix-appimage-helper-module-test" { } ''
+          pkgs.runCommand "appinix-module-test" { } ''
             touch "$out"
           '';
       });

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from appimage_helper import cli, config, manifest
+from appinix import cli, config, manifest
 
 
 class ManifestAndConfigTests(unittest.TestCase):

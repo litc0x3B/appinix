@@ -5,8 +5,8 @@ from __future__ import annotations
 import unittest
 from typing import Any
 
-from appimage_helper.providers.base import ProviderError
-from appimage_helper.providers.github import (
+from appinix.providers.base import ProviderError
+from appinix.providers.github import (
     filter_assets,
     infer_asset_pattern,
     parse_github_repo,

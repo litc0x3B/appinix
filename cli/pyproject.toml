@@ -3,14 +3,13 @@ requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nix-appimage-helper"
+name = "appinix"
 version = "0.1.0"
 description = "CLI helper for managing declarative AppImage manifests in Nix"
 requires-python = ">=3.11"
 
 [project.scripts]
-nix-appimage-helper = "appimage_helper.cli:main"
-appimage-helper = "appimage_helper.cli:main"
+appinix = "appinix.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["appimage_helper*"]
+include = ["appinix*"]

@@ -18,7 +18,7 @@ _CD_FILENAME_RE = re.compile(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', re.IGNOR
 
 def _probe_url(url: str) -> tuple[str, str | None, str | None, str | None]:
     """Perform HEAD (falling back to GET) to resolve redirects and headers."""
-    headers = {"User-Agent": "nix-appimage-helper/0.1"}
+    headers = {"User-Agent": "appinix/0.1"}
 
     for method in ("HEAD", "GET"):
         req = urllib.request.Request(url, headers=headers, method=method)
