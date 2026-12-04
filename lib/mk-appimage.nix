@@ -49,7 +49,7 @@ let
     (lib.getExe pkgs.python3)
     ./extract_appimage.py
     "--src"
-    (toString resolvedSrc)
+    "${resolvedSrc}"
     "--appimage-exec"
     "${pkgs.appimageTools.appimage-exec}/bin/appimage-exec.sh"
     "--dwarfsextract"
@@ -80,7 +80,7 @@ let
     ]
     ++ lib.optionals (icon != null) [
       "--icon"
-      (toString icon)
+      "${icon}"
     ]
   );
 in
