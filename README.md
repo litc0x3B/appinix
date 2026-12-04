@@ -59,6 +59,12 @@ appinix update
 # List / remove
 appinix list
 appinix remove definer
+
+# View or change tags for an existing app
+appinix tags lutris
+appinix tags lutris desktop laptop
+appinix tags lutris --add laptop --remove desktop
+appinix tags lutris --reset
 ```
 
 ### GitHub Token Resolution Order

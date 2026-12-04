@@ -217,6 +217,54 @@ def _cmd_remove(args: argparse.Namespace, config: dict[str, Any]) -> int:
     return 0
 
 
+def _cmd_tags(args: argparse.Namespace, config: dict[str, Any]) -> int:
+    manifest_path = resolve_manifest_path(args.manifest, config)
+    manifest = load_manifest(manifest_path)
+    apps: dict[str, Any] = manifest["apps"]
+
+    if args.name not in apps:
+        raise SystemExit(f"Unknown app '{args.name}' in {manifest_path}")
+
+    entry = apps[args.name]
+    default_tag = config.get("defaultTag", "common")
+    has_positional = bool(args.tags)
+    has_mutations = bool(args.add or args.remove)
+
+    if args.reset and (has_positional or has_mutations):
+        raise SystemExit("Cannot combine --reset with explicit tags, --add, or --remove.")
+    if has_positional and has_mutations:
+        raise SystemExit("Cannot combine positional tags with --add or --remove.")
+
+    if not args.reset and not has_positional and not has_mutations:
+        if "tags" in entry:
+            print(f"{args.name}: {', '.join(entry['tags']) or '(none)'}")
+        else:
+            print(f"{args.name}: {default_tag} (default)")
+        return 0
+
+    if args.reset:
+        entry.pop("tags", None)
+        save_manifest(manifest_path, manifest)
+        print(f"{args.name}: reset to default ({default_tag})")
+        return 0
+
+    if has_positional:
+        _validate_tags(args.tags, config, no_input=args.no_input)
+        new_tags = list(dict.fromkeys(args.tags))
+    else:
+        _validate_tags(args.add, config, no_input=args.no_input)
+        current = list(entry.get("tags", [default_tag]))
+        for tag in args.add:
+            if tag not in current:
+                current.append(tag)
+        new_tags = [t for t in current if t not in args.remove]
+
+    entry["tags"] = new_tags
+    save_manifest(manifest_path, manifest)
+    print(f"{args.name}: {', '.join(new_tags) or '(none)'}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct the CLI argument parser."""
     parser = argparse.ArgumentParser(
@@ -268,6 +316,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_rm = sub.add_parser("remove", help="Remove AppImage entries from the manifest.")
     p_rm.add_argument("names", nargs="+", help="App names to remove.")
 
+    p_tags = sub.add_parser("tags", help="View or modify tags for an existing app.")
+    p_tags.add_argument("name", help="App name in the manifest.")
+    p_tags.add_argument("tags", nargs="*", help="Replace tags with the given list.")
+    p_tags.add_argument("--add", action="append", default=[], help="Add tag (repeatable).")
+    p_tags.add_argument("--remove", action="append", default=[], help="Remove tag (repeatable).")
+    p_tags.add_argument(
+        "--reset",
+        action="store_true",
+        help="Remove explicit tags field so defaultTag applies.",
+    )
+
     return parser
 
 
@@ -285,6 +344,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_list(args, config)
         if args.command == "remove":
             return _cmd_remove(args, config)
+        if args.command == "tags":
+            return _cmd_tags(args, config)
     except ProviderError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

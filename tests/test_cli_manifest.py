@@ -112,6 +112,74 @@ class ManifestAndConfigTests(unittest.TestCase):
                     no_input=False,
                 )
 
+    def test_tags_subcommand_set_add_remove_reset(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg_path = root / "config.json"
+            mpath = root / "appimages.json"
+            cfg_path.write_text(
+                '{"manifestPath": "'
+                + str(mpath)
+                + '", "defaultTag": "common", "knownTags": ["common", "desktop", "laptop"]}',
+                encoding="utf-8",
+            )
+            manifest.save_manifest(
+                mpath,
+                {
+                    "schemaVersion": 1,
+                    "apps": {
+                        "lutris": {
+                            "version": "0.5.23",
+                            "url": "https://example.com/lutris.AppImage",
+                            "hash": "sha256-aaa=",
+                        }
+                    },
+                },
+            )
+
+            # Add tag onto implicit defaultTag -> ["common", "desktop"]
+            self.assertEqual(
+                cli.main(["--config", str(cfg_path), "tags", "lutris", "--add", "desktop"]),
+                0,
+            )
+            self.assertEqual(
+                manifest.load_manifest(mpath)["apps"]["lutris"]["tags"],
+                ["common", "desktop"],
+            )
+
+            # Remove tag -> ["desktop"]
+            self.assertEqual(
+                cli.main(["--config", str(cfg_path), "tags", "lutris", "--remove", "common"]),
+                0,
+            )
+            self.assertEqual(
+                manifest.load_manifest(mpath)["apps"]["lutris"]["tags"],
+                ["desktop"],
+            )
+
+            # Replace tags positionally -> ["laptop", "desktop"]
+            self.assertEqual(
+                cli.main(["--config", str(cfg_path), "tags", "lutris", "laptop", "desktop"]),
+                0,
+            )
+            self.assertEqual(
+                manifest.load_manifest(mpath)["apps"]["lutris"]["tags"],
+                ["laptop", "desktop"],
+            )
+
+            # Reject unknown tag in --no-input mode
+            with self.assertRaises(SystemExit):
+                cli.main(
+                    ["--config", str(cfg_path), "--no-input", "tags", "lutris", "unknown"]
+                )
+
+            # Reset removes explicit tags field
+            self.assertEqual(
+                cli.main(["--config", str(cfg_path), "tags", "lutris", "--reset"]),
+                0,
+            )
+            self.assertNotIn("tags", manifest.load_manifest(mpath)["apps"]["lutris"])
+
 
 if __name__ == "__main__":
     unittest.main()
