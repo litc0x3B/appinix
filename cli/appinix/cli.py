@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,18 @@ from .manifest import load_manifest, save_manifest
 from .prefetch import prefetch_url
 from .providers import detect_source_from_target, resolve_source
 from .providers.base import ProviderError
+
+_APP_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._+-]*$")
+
+
+def _validate_app_name(name: str) -> str:
+    """Validate an explicit app key/pname for Nix derivations and binary names."""
+    if not _APP_NAME_RE.fullmatch(name):
+        raise SystemExit(
+            f"Invalid app name '{name}': expected letters, digits, '_', '.', '+', '-' "
+            "(cannot start with '-' or '.')."
+        )
+    return name
 
 
 def _terminal_choose(prompt: str, options: list[str]) -> int:
@@ -87,7 +100,7 @@ def _cmd_add(args: argparse.Namespace, config: dict[str, Any]) -> int:
     for warning in resolved.warnings:
         print(f"warning: {warning}", file=sys.stderr)
 
-    name = args.name or resolved.suggested_name
+    name = _validate_app_name(args.name) if args.name is not None else resolved.suggested_name
     if name in manifest["apps"] and not args.force:
         raise SystemExit(f"App '{name}' already exists in {manifest_path}. Pass --force to overwrite.")
 
@@ -217,6 +230,39 @@ def _cmd_remove(args: argparse.Namespace, config: dict[str, Any]) -> int:
     return 0
 
 
+def _cmd_rename(args: argparse.Namespace, config: dict[str, Any]) -> int:
+    manifest_path = resolve_manifest_path(args.manifest, config)
+    manifest = load_manifest(manifest_path)
+    apps: dict[str, Any] = manifest["apps"]
+
+    old_name = args.old_name
+    if old_name not in apps:
+        raise SystemExit(f"Unknown app '{old_name}' in {manifest_path}")
+
+    new_name = _validate_app_name(args.new_name)
+    if old_name == new_name:
+        print(f"'{old_name}' is already named '{new_name}'.")
+        return 0
+
+    if new_name in apps and not args.force:
+        raise SystemExit(
+            f"App '{new_name}' already exists in {manifest_path}. Pass --force to overwrite."
+        )
+
+    manifest["apps"] = {
+        (new_name if k == old_name else k): v
+        for k, v in apps.items()
+        if k != new_name or k == old_name
+    }
+    entry = manifest["apps"][new_name]
+    if entry.get("pname") == old_name:
+        entry["pname"] = new_name
+
+    save_manifest(manifest_path, manifest)
+    print(f"Renamed '{old_name}' -> '{new_name}' in {manifest_path}.")
+    return 0
+
+
 def _cmd_tags(args: argparse.Namespace, config: dict[str, Any]) -> int:
     manifest_path = resolve_manifest_path(args.manifest, config)
     manifest = load_manifest(manifest_path)
@@ -316,6 +362,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_rm = sub.add_parser("remove", help="Remove AppImage entries from the manifest.")
     p_rm.add_argument("names", nargs="+", help="App names to remove.")
 
+    p_rename = sub.add_parser("rename", help="Rename an existing app in the manifest.")
+    p_rename.add_argument("old_name", help="Current app name in the manifest.")
+    p_rename.add_argument("new_name", help="New package attribute/binary name.")
+    p_rename.add_argument("--force", action="store_true", help="Overwrite target name if it exists.")
+
     p_tags = sub.add_parser("tags", help="View or modify tags for an existing app.")
     p_tags.add_argument("name", help="App name in the manifest.")
     p_tags.add_argument("tags", nargs="*", help="Replace tags with the given list.")
@@ -344,6 +395,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_list(args, config)
         if args.command == "remove":
             return _cmd_remove(args, config)
+        if args.command == "rename":
+            return _cmd_rename(args, config)
         if args.command == "tags":
             return _cmd_tags(args, config)
     except ProviderError as exc:

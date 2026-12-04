@@ -180,6 +180,72 @@ class ManifestAndConfigTests(unittest.TestCase):
             )
             self.assertNotIn("tags", manifest.load_manifest(mpath)["apps"]["lutris"])
 
+    def test_rename_preserves_order_and_validates_target(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mpath = Path(tmp) / "appimages.json"
+            manifest.save_manifest(
+                mpath,
+                {
+                    "schemaVersion": 1,
+                    "apps": {
+                        "first": {
+                            "version": "1.0.0",
+                            "url": "https://example.com/first.AppImage",
+                            "hash": "sha256-aaa=",
+                        },
+                        "old-app": {
+                            "pname": "old-app",
+                            "version": "2.0.0",
+                            "url": "https://example.com/old.AppImage",
+                            "hash": "sha256-bbb=",
+                            "tags": ["desktop"],
+                        },
+                        "last": {
+                            "version": "3.0.0",
+                            "url": "https://example.com/last.AppImage",
+                            "hash": "sha256-ccc=",
+                        },
+                    },
+                },
+            )
+
+            # Rename in place (preserves key order and updates matching pname)
+            self.assertEqual(
+                cli.main(["--manifest", str(mpath), "rename", "old-app", "new-app"]),
+                0,
+            )
+            apps = manifest.load_manifest(mpath)["apps"]
+            self.assertEqual(list(apps.keys()), ["first", "new-app", "last"])
+            self.assertEqual(apps["new-app"]["pname"], "new-app")
+            self.assertEqual(apps["new-app"]["tags"], ["desktop"])
+
+            # Reject unknown source name
+            with self.assertRaises(SystemExit):
+                cli.main(["--manifest", str(mpath), "rename", "missing", "other"])
+
+            # Reject invalid target name
+            with self.assertRaises(SystemExit):
+                cli.main(["--manifest", str(mpath), "rename", "new-app", "bad name"])
+            with self.assertRaises(SystemExit):
+                cli.main(["--manifest", str(mpath), "rename", "new-app", "--", "-leading-dash"])
+
+            # Same-name rename is a no-op
+            self.assertEqual(
+                cli.main(["--manifest", str(mpath), "rename", "new-app", "new-app"]),
+                0,
+            )
+
+            # Reject colliding target without --force, allow with --force
+            with self.assertRaises(SystemExit):
+                cli.main(["--manifest", str(mpath), "rename", "new-app", "last"])
+            self.assertEqual(
+                cli.main(["--manifest", str(mpath), "rename", "new-app", "last", "--force"]),
+                0,
+            )
+            apps_after_force = manifest.load_manifest(mpath)["apps"]
+            self.assertEqual(list(apps_after_force.keys()), ["first", "last"])
+            self.assertEqual(apps_after_force["last"]["version"], "2.0.0")
+
 
 if __name__ == "__main__":
     unittest.main()

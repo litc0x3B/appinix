@@ -59,8 +59,9 @@ appinix add https://example.com/App-1.0.AppImage --manual
 # Update all tracked packages
 appinix update
 
-# List / remove
+# List / rename / remove
 appinix list
+appinix rename old-name new-name
 appinix remove definer
 
 # View or change tags for an existing app
