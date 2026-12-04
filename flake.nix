@@ -1,0 +1,125 @@
+{
+  description = "Declarative AppImage packaging, desktop integration, and CLI manifest helper";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems =
+        f: nixpkgs.lib.genAttrs systems (system: f (import nixpkgs { inherit system; }));
+    in
+    {
+      lib = {
+        mkAppImage = pkgs: import ./lib/mk-appimage.nix { inherit pkgs; inherit (pkgs) lib; };
+      };
+
+      packages = forAllSystems (pkgs: rec {
+        nix-appimage-helper = pkgs.callPackage ./cli { };
+        default = nix-appimage-helper;
+      });
+
+      homeModules.default = import ./modules/home-manager.nix;
+
+      checks = forAllSystems (pkgs: {
+        cli-and-extractor-tests = pkgs.runCommand "nix-appimage-helper-python-tests"
+          {
+            nativeBuildInputs = [ pkgs.python3 ];
+          }
+          ''
+            export PYTHONPATH="${./cli}:${./lib}"
+            python3 -m unittest discover -s "${./tests}" -v
+            touch "$out"
+          '';
+
+        module-eval-test =
+          let
+            lib = pkgs.lib;
+            sampleManifest = pkgs.writeText "sample-appimages.json" (
+              builtins.toJSON {
+                schemaVersion = 1;
+                apps = {
+                  common-app = {
+                    version = "1.0.0";
+                    url = "https://example.com/common.AppImage";
+                    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+                  };
+                  desktop-app = {
+                    version = "2.0.0";
+                    url = "https://example.com/desktop.AppImage";
+                    hash = "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
+                    tags = [ "desktop" ];
+                  };
+                  excluded-app = {
+                    version = "3.0.0";
+                    url = "https://example.com/excluded.AppImage";
+                    hash = "sha256-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=";
+                  };
+                };
+              }
+            );
+            evaled = lib.evalModules {
+              specialArgs = { inherit pkgs; };
+              modules = [
+                ./modules/home-manager.nix
+                (
+                  { lib, ... }:
+                  {
+                    options = {
+                      home.packages = lib.mkOption {
+                        type = lib.types.listOf lib.types.package;
+                        default = [ ];
+                      };
+                      xdg.configFile = lib.mkOption {
+                        type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
+                        default = { };
+                      };
+                    };
+                    config.programs.nix-appimage-helper = {
+                      enable = true;
+                      installCli = false;
+                      manifestFile = sampleManifest;
+                      manifestWritePath = "/tmp/appimages.json";
+                      githubTokenFile = "/tmp/gh-token";
+                      tags = [ "common" ];
+                      include = [ "desktop-app" ];
+                      exclude = [ "excluded-app" ];
+                      overrides.common-app = {
+                        profile = "export FOO=1";
+                      };
+                      extraApps.manual-extra = {
+                        version = "0.1.0";
+                        url = "https://example.com/manual.AppImage";
+                        hash = "sha256-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD=";
+                      };
+                    };
+                  }
+                )
+              ];
+            };
+            pkgNames = map (p: p.pname) evaled.config.home.packages;
+            expected = [
+              "common-app"
+              "desktop-app"
+              "manual-extra"
+            ];
+            cliCfg = builtins.fromJSON evaled.config.xdg.configFile."nix-appimage-helper/config.json".text;
+          in
+          assert lib.assertMsg (pkgNames == expected)
+            "Unexpected selected packages: ${builtins.toJSON pkgNames}";
+          assert lib.assertMsg (cliCfg.manifestPath == "/tmp/appimages.json")
+            "manifestPath mismatch in generated CLI config";
+          assert lib.assertMsg (cliCfg.githubTokenFile == "/tmp/gh-token")
+            "githubTokenFile mismatch in generated CLI config";
+          pkgs.runCommand "nix-appimage-helper-module-test" { } ''
+            touch "$out"
+          '';
+      });
+    };
+}

@@ -1,0 +1,68 @@
+# nix-appimage-helper
+
+Declarative AppImage management for Nix Home Manager:
+
+- Automatic `.desktop` and icon extraction (including `0x0` Electron icons and `.DirIcon` fallback).
+- Single JSON manifest (`appimages.json`) with per-host tag filtering (`tags`, `defaultTag`, `include`, `exclude`).
+- Per-app Nix build `overrides` and fully manual `extraApps`.
+- Python CLI (`nix-appimage-helper`) for adding and updating AppImages from GitHub Releases (with pre-release/missing-asset fallback and smart architecture/asset selection) or direct URLs.
+
+## Home Manager Usage
+
+Add the flake input and import `homeModules.default`:
+
+```nix
+programs.nix-appimage-helper = {
+  enable = true;
+  manifestFile = ./appimages.json;
+  manifestWritePath = "/home/user/Nixos/home/appimages.json";
+
+  defaultTag = "common";
+  tags = [ "common" ];
+
+  overrides.definer = {
+    extraPkgs = pkgs: [ pkgs.libsecret ];
+  };
+};
+```
+
+In a host-specific Home Manager module:
+
+```nix
+programs.nix-appimage-helper = {
+  tags = [ "desktop" ];
+  include = [ "some-laptop-only-app" ];
+  exclude = [ "unwanted-common-app" ];
+};
+```
+
+## CLI Usage
+
+```bash
+# Add from GitHub repository
+nix-appimage-helper add lumetrium/definer
+nix-appimage-helper add https://github.com/jacknight/live-translator --name live-translator
+
+# Add with specific host tag or asset pattern
+nix-appimage-helper add owner/repo --tag desktop --asset "*qt6*.AppImage"
+
+# Add from arbitrary direct URL (follows redirects)
+nix-appimage-helper add https://example.com/MyApp-latest.AppImage
+
+# Add manual entry (skipped by `update`)
+nix-appimage-helper add https://example.com/App-1.0.AppImage --manual
+
+# Update all tracked packages
+nix-appimage-helper update
+
+# List / remove
+nix-appimage-helper list
+nix-appimage-helper remove definer
+```
+
+### GitHub Token Resolution Order
+
+1. `GITHUB_TOKEN` or `GH_TOKEN` environment variable
+2. `githubTokenFile` (via `--token-file` or `programs.nix-appimage-helper.githubTokenFile`)
+3. Nix `access-tokens` (`nix config show access-tokens` -> `github.com=...`)
+4. Anonymous requests (60 req/hr limit)
