@@ -122,6 +122,56 @@
             ];
             cliCfg = builtins.fromJSON evaled.config.xdg.configFile."appinix/config.json".text;
             failedAssertions = builtins.filter (a: !a.assertion) evaled.config.assertions;
+
+            evaledDefaults = lib.evalModules {
+              specialArgs = { inherit pkgs; };
+              modules = [
+                ./modules/home-manager.nix
+                (
+                  { lib, ... }:
+                  {
+                    options = {
+                      home.packages = lib.mkOption {
+                        type = lib.types.listOf lib.types.package;
+                        default = [ ];
+                      };
+                      xdg.configFile = lib.mkOption {
+                        type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
+                        default = { };
+                      };
+                      assertions = lib.mkOption {
+                        type = lib.types.listOf lib.types.unspecified;
+                        default = [ ];
+                      };
+                    };
+                    config.programs.appinix = {
+                      enable = true;
+                      installCli = false;
+                      manifestFile = sampleManifest;
+                      tags = [ "common" ];
+                      defaultExtraPkgs = [ pkgs.zlib ];
+                      defaultProfile = "export GLOBAL_VAR=1";
+                      overrides.common-app = {
+                        profile = "export FOO=1";
+                        extraPkgs = p: [ p.hello ];
+                      };
+                      extraApps.manual-extra = {
+                        version = "0.1.0";
+                        url = "https://example.com/manual.AppImage";
+                        hash = "sha256-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD=";
+                        mode = "wrapper";
+                        profile = "export APP_VAR=2";
+                        extraPkgs = [ pkgs.icu ];
+                      };
+                    };
+                  }
+                )
+              ];
+            };
+            defCommonPkg = builtins.head (builtins.filter (p: p.pname == "common-app") evaledDefaults.config.home.packages);
+            defWrapperPkg = builtins.head (builtins.filter (p: p.pname == "manual-extra") evaledDefaults.config.home.packages);
+            defCommonTargetPkgs = defCommonPkg.args.targetPkgs pkgs;
+            defWrapperTargetPkgs = defWrapperPkg.args.targetPkgs pkgs;
           in
           assert lib.assertMsg (failedAssertions == [ ])
             "Assertions failed: ${builtins.toJSON failedAssertions}";
@@ -133,6 +183,22 @@
             "compat mode should preserve user profile";
           assert lib.assertMsg (wrapperPkg.args.profile == "" && desktopPkg.args.profile == "")
             "wrapper mode should keep raw profile";
+          assert lib.assertMsg (
+            lib.hasInfix "export GLOBAL_VAR=1" defCommonPkg.args.profile
+            && lib.hasInfix "export FOO=1" defCommonPkg.args.profile
+          ) "defaultProfile should merge with override profile in compat mode";
+          assert lib.assertMsg (
+            lib.hasInfix "export GLOBAL_VAR=1" defWrapperPkg.args.profile
+            && lib.hasInfix "export APP_VAR=2" defWrapperPkg.args.profile
+          ) "defaultProfile should merge with app profile in wrapper mode";
+          assert lib.assertMsg (
+            builtins.elem pkgs.zlib defCommonTargetPkgs
+            && builtins.elem pkgs.hello defCommonTargetPkgs
+          ) "defaultExtraPkgs should merge with override extraPkgs";
+          assert lib.assertMsg (
+            builtins.elem pkgs.zlib defWrapperTargetPkgs
+            && builtins.elem pkgs.icu defWrapperTargetPkgs
+          ) "defaultExtraPkgs should merge with extraApps extraPkgs";
           assert lib.assertMsg (cliCfg.knownTags == [ "common" "desktop" ])
             "knownTags mismatch in generated CLI config";
           assert lib.assertMsg (pkgNames == expected)

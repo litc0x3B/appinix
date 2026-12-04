@@ -20,6 +20,10 @@ programs.appinix = {
 
   defaultTag = "common";
   defaultMode = "compat"; # or "wrapper" for raw wrapType2 env
+  defaultExtraPkgs = pkgs: [ pkgs.icu ];
+  defaultProfile = ''
+    export NIXOS_OZONE_WL=1
+  '';
   knownTags = [ "common" "desktop" "laptop" "vm" ];
   tags = [ "common" ];
 

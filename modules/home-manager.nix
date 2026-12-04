@@ -37,6 +37,17 @@ let
 
   selectedApps = lib.filterAttrs shouldInclude allApps;
 
+  toExtraPkgsFn =
+    val:
+    if val == null then
+      (_: [ ])
+    else if builtins.isFunction val then
+      val
+    else
+      (_: val);
+
+  joinNonEmpty = sep: parts: lib.concatStringsSep sep (builtins.filter (s: s != "") parts);
+
   buildApp =
     name: app:
     let
@@ -49,6 +60,16 @@ let
           app.mode
         else
           cfg.defaultMode;
+      mergedExtraPkgs =
+        p:
+        (toExtraPkgsFn cfg.defaultExtraPkgs p)
+        ++ (toExtraPkgsFn (app.extraPkgs or null) p)
+        ++ (toExtraPkgsFn (cleanOverride.extraPkgs or null) p);
+      mergedProfile = joinNonEmpty "\n" [
+        cfg.defaultProfile
+        (app.profile or "")
+        (cleanOverride.profile or "")
+      ];
       baseArgs = {
         pname = app.pname or name;
         version = app.version or "latest";
@@ -56,14 +77,14 @@ let
         hash = app.hash or null;
         src = app.src or null;
         mode = resolvedMode;
-        extraPkgs = app.extraPkgs or (_: [ ]);
-        profile = app.profile or "";
+        extraPkgs = mergedExtraPkgs;
+        profile = mergedProfile;
         desktopFile = app.desktopFile or null;
         icon = app.icon or null;
         extraInstallCommands = app.extraInstallCommands or "";
       };
     in
-    mkAppImage (baseArgs // (removeAttrs cleanOverride [ "mode" ]));
+    mkAppImage (baseArgs // (removeAttrs cleanOverride [ "mode" "extraPkgs" "profile" ]));
 
   builtPackages = lib.mapAttrsToList buildApp selectedApps;
 
@@ -211,6 +232,18 @@ in
       type = lib.types.enum [ "compat" "wrapper" ];
       default = "compat";
       description = "Default execution mode for wrapped AppImages ('compat' mimics appimage-run env; 'wrapper' keeps raw wrapType2).";
+    };
+
+    defaultExtraPkgs = lib.mkOption {
+      type = lib.types.anything;
+      default = _: [ ];
+      description = "Default extra runtime packages appended to every AppImage (function `pkgs: [ ... ]` or list).";
+    };
+
+    defaultProfile = lib.mkOption {
+      type = lib.types.lines;
+      default = "";
+      description = "Default shell snippet prepended to every AppImage's profile inside the FHS wrapper.";
     };
 
     knownTags = lib.mkOption {
