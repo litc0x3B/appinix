@@ -41,12 +41,20 @@ let
     name: app:
     let
       override = cfg.overrides.${name} or { };
+      resolvedMode =
+        if (override.mode or null) != null then
+          override.mode
+        else if (app.mode or null) != null then
+          app.mode
+        else
+          cfg.defaultMode;
       baseArgs = {
         pname = app.pname or name;
         version = app.version or "latest";
         url = app.url or null;
         hash = app.hash or null;
         src = app.src or null;
+        mode = resolvedMode;
         extraPkgs = app.extraPkgs or (_: [ ]);
         profile = app.profile or "";
         desktopFile = app.desktopFile or null;
@@ -54,7 +62,7 @@ let
         extraInstallCommands = app.extraInstallCommands or "";
       };
     in
-    mkAppImage (baseArgs // override);
+    mkAppImage (baseArgs // (removeAttrs override [ "mode" ]));
 
   builtPackages = lib.mapAttrsToList buildApp selectedApps;
 
@@ -124,6 +132,11 @@ let
           type = lib.types.nullOr lib.types.path;
           default = null;
           description = "Optional pre-fetched AppImage source path/derivation.";
+        };
+        mode = lib.mkOption {
+          type = lib.types.nullOr (lib.types.enum [ "compat" "wrapper" ]);
+          default = null;
+          description = "Execution mode ('compat' or 'wrapper'); defaults to programs.appinix.defaultMode.";
         };
         tags = lib.mkOption {
           type = lib.types.nullOr (lib.types.listOf lib.types.str);
@@ -198,6 +211,12 @@ in
       type = lib.types.str;
       default = "common";
       description = "Default tag assigned to manifest/extra apps when no explicit tags are set.";
+    };
+
+    defaultMode = lib.mkOption {
+      type = lib.types.enum [ "compat" "wrapper" ];
+      default = "compat";
+      description = "Default execution mode for wrapped AppImages ('compat' mimics appimage-run env; 'wrapper' keeps raw wrapType2).";
     };
 
     knownTags = lib.mkOption {

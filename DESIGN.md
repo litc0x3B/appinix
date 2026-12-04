@@ -45,9 +45,12 @@
 - **В JSON-манифесте:** записи без поля `source` (или с `source.type = "manual"`) содержат заданные вручную `version`, `url`, `hash` (и опциональные поля сборки) и пропускаются при `update`.
 - **В Nix-модуле:** опция для полностью ручных пакетов (например `extraApps`), где можно передать любые Nix-выражения (`src`, `extraPkgs`, `profile`, `extraInstallCommands`, `tags` и т.д.) — они участвуют в той же фильтрации по `tags`/`include`/`exclude` и не зависят от CLI.
 
-### 5. Упаковка и desktop-интеграция
+### 5. Упаковка, режимы запуска и desktop-интеграция
 - `pkgs.appimageTools.extract` + `pkgs.appimageTools.wrapType2`.
-- Отдельный Python-скрипт на этапе сборки извлекает первый не-`NoDisplay=true` `.desktop`-файл, переписывает `Exec=` на `$out/bin/<pname>` с сохранением флагов/аргументов, удаляет `TryExec=` и копирует иконки в `$out/share/icons` (пропуская `0x0`) с fallback в `$out/share/pixmaps` (включая `.DirIcon`).
+- Поддерживаются два режима запуска (`mode`, глобальный `defaultMode = "compat"` и per-app в манифесте / `overrides` / `extraApps`):
+  - `"compat"` (по умолчанию): добавляет окружение в стиле `appimage-run` (`APPIMAGE`, `FONTCONFIG_FILE=/etc/fonts/fonts.conf`, `unset QT_PLUGIN_PATH`) поверх пользовательского `profile`, сохраняя быстрый старт из `/nix/store`.
+  - `"wrapper"`: оставляет чистое поведение `appimageTools.wrapType2` без модификации переменных окружения.
+- Отдельный Python-скрипт на этапе сборки извлекает первый не-`NoDisplay=true` `.desktop`-файл, переписывает `Exec=` на `$out/bin/<pname>` с сохранением флагов/аргументов, удаляет `TryExec=` и копирует иконки в `$out/share/icons` (пропуская `0x0` и посторонние темы/кеши) с fallback в `$out/share/pixmaps` (включая `.DirIcon`).
 
 ### 6. CLI-хелпер на Python (вместо `nix-update` / `nvfetcher`)
 - **Имплементация:** CLI-хелпер (как и build-time экстрактор `.desktop`/иконок) пишется на **Python 3** (на стандартной библиотеке — `urllib`, `json`, `fnmatch`, `re`, `argparse`, `subprocess`, `pathlib`, без лишних внешних зависимостей).

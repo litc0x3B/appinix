@@ -18,11 +18,13 @@ programs.appinix = {
   manifestWritePath = "/home/user/Nixos/home/appimages.json";
 
   defaultTag = "common";
+  defaultMode = "compat"; # or "wrapper" for raw wrapType2 env
   knownTags = [ "common" "desktop" "laptop" "vm" ];
   tags = [ "common" ];
 
   overrides.definer = {
     extraPkgs = pkgs: [ pkgs.libsecret ];
+    # mode = "wrapper";
   };
 };
 ```

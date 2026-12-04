@@ -102,6 +102,7 @@
                         version = "0.1.0";
                         url = "https://example.com/manual.AppImage";
                         hash = "sha256-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD=";
+                        mode = "wrapper";
                       };
                     };
                   }
@@ -109,6 +110,8 @@
               ];
             };
             pkgNames = map (p: p.pname) evaled.config.home.packages;
+            commonPkg = builtins.head (builtins.filter (p: p.pname == "common-app") evaled.config.home.packages);
+            wrapperPkg = builtins.head (builtins.filter (p: p.pname == "manual-extra") evaled.config.home.packages);
             expected = [
               "common-app"
               "desktop-app"
@@ -119,6 +122,14 @@
           in
           assert lib.assertMsg (failedAssertions == [ ])
             "Assertions failed: ${builtins.toJSON failedAssertions}";
+          assert lib.assertMsg (lib.hasInfix "unset QT_PLUGIN_PATH" commonPkg.args.profile)
+            "compat mode should unset QT_PLUGIN_PATH";
+          assert lib.assertMsg (lib.hasInfix "FONTCONFIG_FILE=/etc/fonts/fonts.conf" commonPkg.args.profile)
+            "compat mode should set FONTCONFIG_FILE";
+          assert lib.assertMsg (lib.hasInfix "export FOO=1" commonPkg.args.profile)
+            "compat mode should preserve user profile";
+          assert lib.assertMsg (wrapperPkg.args.profile == "")
+            "wrapper mode should keep raw profile";
           assert lib.assertMsg (cliCfg.knownTags == [ "common" "desktop" ])
             "knownTags mismatch in generated CLI config";
           assert lib.assertMsg (pkgNames == expected)

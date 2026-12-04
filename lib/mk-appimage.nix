@@ -8,6 +8,7 @@
   url ? null,
   hash ? null,
   src ? null,
+  mode ? "compat",
   extraPkgs ? (_: [ ]),
   profile ? "",
   desktopFile ? null,
@@ -25,6 +26,24 @@ let
       pkgs.fetchurl {
         inherit url hash;
       };
+
+  compatProfile = ''
+    if [ -z "''${APPIMAGE:-}" ]; then
+      export APPIMAGE="${resolvedSrc}"
+    fi
+    if [ -z "''${FONTCONFIG_FILE:-}" ] && [ -e /etc/fonts/fonts.conf ]; then
+      export FONTCONFIG_FILE=/etc/fonts/fonts.conf
+    fi
+    unset QT_PLUGIN_PATH
+  '';
+
+  effectiveProfile =
+    assert lib.assertMsg (builtins.elem mode [ "compat" "wrapper" ])
+      "mkAppImage (${pname}): invalid mode '${mode}' (expected 'compat' or 'wrapper').";
+    if mode == "compat" then
+      compatProfile + lib.optionalString (profile != "") ("\n" + profile)
+    else
+      profile;
 
   contents = pkgs.appimageTools.extract {
     inherit pname version;
@@ -54,8 +73,8 @@ pkgs.appimageTools.wrapType2 {
   inherit
     pname
     version
-    profile
     ;
+  profile = effectiveProfile;
   src = resolvedSrc;
   extraPkgs =
     if builtins.isFunction extraPkgs then extraPkgs else (_: extraPkgs);
